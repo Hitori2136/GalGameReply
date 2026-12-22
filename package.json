@@ -1,0 +1,15 @@
+{
+  "name": "clovernt-gal-game-reply",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "解决了与他人聊天没有选项框的问题",
+  "author": "Hitori2136",
+  "license": "LGPL-3.0-only",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --test test/*.test.js",
+    "build": "node scripts/build.mjs"
+  },
+  "engines": { "node": ">=22" }
+}

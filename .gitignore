@@ -1,0 +1,23 @@
+# Dependencies and generated files
+node_modules/
+dist/
+artifacts/
+test-results/
+playwright-report/
+
+# Local development files
+.references/
+/docs/
+/preview/
+/scripts/preview.mjs
+/scripts/screenshots.mjs
+/test/browser/
+/playwright.config.js
+*.local.json
+.env*
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
