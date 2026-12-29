@@ -1,5 +1,6 @@
 import { PROTOCOLS, PROVIDER_URLS, endpoint, modelIds } from './lib/config.js';
 import { element } from './ui.js';
+import { headerSettings } from './header-settings.js';
 
 export function providerSettings(api, initial, onSaved, getConfig, components) {
   let ai = { ...initial.config.ai }, credential = initial.credential, alive = true, busy = false, requestId = null, remoteModels = [], keyMode = 'empty', keyRevision = 0, revealing = false;
@@ -61,6 +62,8 @@ export function providerSettings(api, initial, onSaved, getConfig, components) {
     catch (error) { if (alive) showFeedback(error.message, true); } finally { if (alive) setBusy(false); }
   }); clearKey.textContent = '清除密钥'; controls.push(clearKey);
   secretLine.append(key, reveal, clearKey); secretGroup.append(secretLine); field('API 密钥', secretGroup); updateCredential();
+  const headers = headerSettings(api, initial.headerCredential, components, message => showFeedback(message, true));
+  field('自定义请求头', headers.element);
   const modelGroup = element('div', 'ggr-provider-model-group'), modelLine = element('div', 'ggr-provider-inline');
   const models = input('模型名称', ai.modelList || ai.model, '模型 ID，多个用逗号分隔'); models.maxLength = 16000;
   const modelChoice = element('select', 'clovernt-input ggr-provider-input'); modelChoice.setAttribute('aria-label', '当前使用的模型'); controls.push(modelChoice);
@@ -82,15 +85,16 @@ export function providerSettings(api, initial, onSaved, getConfig, components) {
   models.addEventListener('input', refreshModels); address.addEventListener('input', refreshAddress);
   const feedback = element('div', 'ggr-provider-feedback'); feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite');
   function showFeedback(text, failed = false) { feedback.textContent = text; feedback.dataset.state = failed ? 'error' : 'success'; }
-  function setBusy(value) { busy = value; for (const control of controls) control.disabled = value; reveal.disabled = revealing || (value && key.type === 'password'); root.setAttribute('aria-busy', String(value)); }
+  function setBusy(value) { busy = value; for (const control of controls) control.disabled = value; headers.setBusy(value); reveal.disabled = revealing || (value && key.type === 'password'); root.setAttribute('aria-busy', String(value)); }
   function payload() {
     refreshModels();
     const candidate = { ...getConfig().ai, name: name.value.trim(), protocol: ai.protocol, baseUrl: address.value.trim(), model: ai.model, modelList: modelIds(models.value).join(', ') };
-    return { ai: candidate, ...(keyMode === 'draft' && key.value.trim() ? { apiKey: key.value } : {}) };
+    return { ai: candidate, ...(keyMode === 'draft' && key.value.trim() ? { apiKey: key.value } : {}), ...headers.payload() };
   }
   async function probe(kind) {
     if (busy || !alive) return;
-    const candidate = payload(); requestId = crypto.randomUUID(); setBusy(true);
+    let candidate; try { candidate = payload(); } catch (error) { showFeedback(error.message, true); return; }
+    requestId = crypto.randomUUID(); setBusy(true);
     feedback.dataset.state = ''; feedback.textContent = kind === 'models' ? '正在获取模型…' : '正在测试模型…';
     try {
       const result = await api.call(kind === 'models' ? 'listModels' : 'testModel', { ...candidate, requestId });
@@ -109,11 +113,12 @@ export function providerSettings(api, initial, onSaved, getConfig, components) {
   modelGroup.append(modelLine, choiceLine); field('模型', modelGroup);
   const footer = element('div', 'ggr-provider-bottom');
   const save = button('ggr-provider-button ggr-provider-save', '保存 AI 服务配置', '', async () => {
-    if (busy) return; const candidate = payload(); setBusy(true); feedback.textContent = '正在保存…';
+    if (busy) return; let candidate; try { candidate = payload(); } catch (error) { showFeedback(error.message, true); return; }
+    setBusy(true); feedback.textContent = '正在保存…';
     try {
       const result = await api.call('saveProvider', candidate);
-      if (!alive) return; ai = { ...result.config.ai }; credential = result.credential; keyRevision++; keyMode = 'empty'; key.value = ''; concealKey(); updateCredential(); onSaved(result.config); showFeedback('AI 服务配置已保存');
+      if (!alive) return; ai = { ...result.config.ai }; credential = result.credential; headers.saved(result.headerCredential); keyRevision++; keyMode = 'empty'; key.value = ''; concealKey(); updateCredential(); onSaved(result.config); showFeedback('AI 服务配置已保存');
     } catch (error) { if (alive) showFeedback(error.message, true); } finally { if (alive) setBusy(false); }
   }); save.textContent = '保存配置'; controls.push(save); footer.append(feedback, save); card.append(footer); refreshModels();
-  return { element: root, dispose() { alive = false; keyRevision++; keyMode = 'empty'; key.value = ''; key.type = 'password'; if (requestId) void api.call('cancelProvider', requestId).catch(() => {}); } };
+  return { element: root, dispose() { alive = false; headers.dispose(); keyRevision++; keyMode = 'empty'; key.value = ''; key.type = 'password'; if (requestId) void api.call('cancelProvider', requestId).catch(() => {}); } };
 }

@@ -6,7 +6,7 @@ import { PluginError, checkAbort } from './errors.js';
 import { providerHeaders } from './providers.js';
 
 export function postCompletion(urlString, apiKey, body, signal, timeoutMs, options = {}) {
-  return requestJson(urlString, { method: 'POST', body, signal, timeoutMs, headers: providerHeaders(options.protocol || 'openai', apiKey) });
+  return requestJson(urlString, { method: 'POST', body, signal, timeoutMs, headers: providerHeaders(options.protocol || 'openai', apiKey, options.customHeaders || []) });
 }
 export function requestJson(urlString, { method = 'GET', body, signal, timeoutMs = 30000, headers = {} } = {}) {
   checkAbort(signal);

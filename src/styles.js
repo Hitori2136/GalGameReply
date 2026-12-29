@@ -83,6 +83,11 @@ export const CSS = `
 .ggr-protocol[aria-selected=true] { color: var(--ggr-text); background: var(--ggr-hover); box-shadow: 0 1px 3px #0001; }
 .ggr-provider-inline { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .ggr-provider-inline > input { flex: 1; width: 0 !important; }
+.ggr-header-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.ggr-header-rows:empty { display: none; }
+.ggr-header-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; align-items: center; }
+.ggr-header-row > button { white-space: nowrap; }
+.ggr-header-settings button[hidden] { display: none; }
 .ggr-provider-note { display: block; margin-top: 8px; color: var(--ggr-muted); font-size: 10px; line-height: 1.7; overflow-wrap: anywhere; }
 .ggr-provider-link { border: 0; padding: 6px 2px; background: transparent; color: var(--ggr-muted); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .ggr-provider-link:hover { color: var(--ggr-text); }

@@ -5,9 +5,10 @@ import { setTimeout, setInterval } from 'node:timers';
 import load from '../src/main.js';
 import { ACCOUNT } from './helpers.js';
 
-function host(t, initial = {}) {
+function host(t, initial = {}, safeStorage) {
   const handlers = new Map(), storage = new Map(); let data = structuredClone(initial);
   const ctx = {
+    electron: { safeStorage },
     config(defaults = {}) { data = { ...structuredClone(defaults), ...data }; return { all: () => structuredClone(data), patch: next => { data = { ...data, ...structuredClone(next) }; } }; },
     storage: { get: (key, fallback) => storage.get(key) ?? fallback, set: (key, value) => storage.set(key, value), remove: key => storage.delete(key) },
     bridge: { handle(name, handler) { handlers.set(name, handler); }, createStream() {}, pushStream() {} },
@@ -37,6 +38,28 @@ test('only the explicit reveal RPC returns a saved key, and clearing the key rem
   const unchanged = await app.call('saveProvider', { ai: { name: 'Changed provider name' } }); assert.equal(unchanged.ok, true);
   assert.equal((await app.call('revealApiKey')).apiKey, 'saved-explicit-reveal-secret');
   await app.call('setApiKey', ''); assert.equal((await app.call('revealApiKey')).apiKey, '');
+});
+test('custom header RPC only reveals values on explicit edit and keeps them out of configuration, state and save results', async t => {
+  const app = host(t), value = [{ name: 'X-Token', value: 'private-header-token' }];
+  const saved = await app.call('saveProvider', { ai: { model: 'model' }, customHeaders: value, apiKey: 'existing-secret' });
+  assert.equal(saved.ok, true); assert.equal(saved.headerCredential.count, 1); assert.equal(saved.headerCredential.sessionOnly, true);
+  assert(!JSON.stringify(saved).includes('private-header-token')); assert(!JSON.stringify(await app.call('getState')).includes('private-header-token'));
+  assert(!JSON.stringify([...app.storage]).includes('private-header-token'));
+  assert.deepEqual((await app.call('revealCustomHeaders')).customHeaders, value);
+  await app.call('saveProvider', { ai: { name: 'Renamed' } }); assert.deepEqual((await app.call('revealCustomHeaders')).customHeaders, value);
+  const invalid = await app.call('saveProvider', { ai: { name: 'Invalid edit' }, customHeaders: [{ name: 'Host', value: 'private-header-token' }], apiKey: 'changed-secret' });
+  assert.equal(invalid.ok, false); assert.equal((await app.call('getState')).config.ai.name, 'Renamed'); assert.equal((await app.call('revealApiKey')).apiKey, 'existing-secret');
+  await app.call('saveProvider', { ai: {}, customHeaders: [] }); assert.deepEqual((await app.call('revealCustomHeaders')).customHeaders, []);
+  assert.equal((await app.call('revealApiKey')).apiKey, 'existing-secret');
+  const misplaced = await app.call('patchConfig', { ai: { customHeaders: value } }); assert.equal(misplaced.ok, false);
+});
+test('credential encryption failure does not partially save a new key or provider configuration', async t => {
+  let broken = false;
+  const safe = { isEncryptionAvailable: () => true, encryptString: text => { if (broken && text.includes('X-Token')) throw new Error('private crypto failure'); return Buffer.from(text); }, decryptString: bytes => bytes.toString() };
+  const app = host(t, {}, safe); await app.call('setApiKey', 'original-api-key'); broken = true;
+  const result = await app.call('saveProvider', { ai: { name: 'Should not save' }, apiKey: 'new-api-key', customHeaders: [{ name: 'X-Token', value: 'secret-value' }] });
+  assert.equal(result.ok, false); assert.equal(result.error.code, 'SECRET'); assert(!JSON.stringify(result).includes('private'));
+  assert.equal((await app.call('revealApiKey')).apiKey, 'original-api-key'); assert.notEqual((await app.call('getState')).config.ai.name, 'Should not save');
 });
 test('model list and test RPCs use current unsaved fields and stored key against a local service without saving that draft', async t => {
   const requests = [], server = createServer((request, result) => {

@@ -1,10 +1,11 @@
 import { endpoint, providerBase, PROTOCOLS } from './config.js';
 import { fail } from './errors.js';
+import { withCustomHeaders } from './headers.js';
 
-export function providerHeaders(protocol, key) {
-  if (protocol === 'anthropic') return { 'anthropic-version': '2023-06-01', ...(key ? { 'x-api-key': key } : {}) };
-  if (protocol === 'gemini') return key ? { 'x-goog-api-key': key } : {};
-  return key ? { Authorization: `Bearer ${key}` } : {};
+export function providerHeaders(protocol, key, custom = []) {
+  const defaults = protocol === 'anthropic' ? { 'anthropic-version': '2023-06-01', ...(key ? { 'x-api-key': key } : {}) }
+    : protocol === 'gemini' ? (key ? { 'x-goog-api-key': key } : {}) : (key ? { Authorization: `Bearer ${key}` } : {});
+  return withCustomHeaders(defaults, custom);
 }
 function dataImage(value) {
   const match = /^data:(image\/(?:jpeg|png|gif|webp));base64,([a-zA-Z0-9+/=]+)$/.exec(value || '');

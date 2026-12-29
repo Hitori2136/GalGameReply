@@ -8,6 +8,7 @@
 - 支持刷新、临时修改生成建议和用量查看。
 - 可自定义回复选项名称、风格、回复长短和上下文范围等。
 - 可选语气学习、图片与表情理解、文字脱敏。
+- 支持自定义请求头，适配额外鉴权或服务商要求。
 
 ## 安装
 
@@ -45,13 +46,20 @@
 
 ## 开发与构建
 
-环境要求：Node.js 22+，无外部依赖。在项目根目录依次执行检查、测试和打包：
+需要 Node.js 22+（含 npm）。构建与逻辑测试无需额外安装 npm 依赖，在项目根目录执行：
 
-    npm run check
-    npm test
-    npm run build
+```sh
+npm run check   # 检查 JavaScript 语法、插件清单与入口文件
+npm test        # 运行逻辑测试
+npm run build   # 生成插件目录和 ZIP 安装包
+```
 
-插件目录输出到 `dist/GalGameReply`，压缩包输出到 `artifacts/`。
+构建产物：
+
+- `dist/GalGameReply/`：可安装的插件目录。
+- `artifacts/GalGameReply-<版本号>.zip`：用于发布的安装包。
+
+修改源码后重新构建，将 `dist/GalGameReply` 复制到 CloverNT 的 `plugins/` 目录，再重新加载插件。
 
 ## 许可证
 

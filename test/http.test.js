@@ -25,7 +25,7 @@ test('HTTP error handling never exposes response bodies and honors bounded retry
 });
 test('redirects are rejected without forwarding the API key or performing a second call', async t => {
   let calls = 0; const url = await server(t, (request, result) => { calls++; result.writeHead(302, { Location: '/unexpected' }); result.end(); });
-  await assert.rejects(postCompletion(url, 'never-forward', {}, undefined, 1000), error => error.code === 'HTTP'); assert.equal(calls, 1);
+  await assert.rejects(postCompletion(url, 'never-forward', {}, undefined, 1000, { customHeaders: [{ name: 'X-Private', value: 'never-forward-custom' }] }), error => error.code === 'HTTP'); assert.equal(calls, 1);
 });
 test('HTTP cancellation and absolute request timeout terminate stalled requests', async t => {
   const entered = defer(), url = await server(t, () => { entered.resolve(); });

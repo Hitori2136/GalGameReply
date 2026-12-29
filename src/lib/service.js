@@ -10,8 +10,8 @@ import { PluginError, checkAbort, fail, publicError } from './errors.js';
 import { messageKey, requestTarget } from './messages.js';
 
 export class GenerationService {
-  constructor({ getConfig, getSecret, makeReader, makeMediaLoader, complete, now = Date.now, setTimer = startTimer }) {
-    Object.assign(this, { getConfig, getSecret, makeReader, makeMediaLoader, complete, now, setTimer });
+  constructor({ getConfig, getSecret, getHeaders = () => [], makeReader, makeMediaLoader, complete, now = Date.now, setTimer = startTimer }) {
+    Object.assign(this, { getConfig, getSecret, getHeaders, makeReader, makeMediaLoader, complete, now, setTimer });
     this.cache = new Map(); this.active = new Map(); this.nextAllowedAt = 0; this.epoch = 0; this.accountKey = ''; this.disposed = false;
   }
   prune() {
@@ -79,11 +79,12 @@ export class GenerationService {
         }
         const hint = entry.redactText(input.hint || '');
         const plan = adaptRequest(buildRequest(entry, config, hint, ++entry.generation, entry.options || []), config.ai);
+        const requestOptions = { ...plan.options, customHeaders: this.getHeaders() };
         const startedAt = this.now();
         attemptUsage = { ...normalizeUsage(null), protocol: config.ai.protocol, model: entry.redactText(config.ai.model), generation: entry.generation, durationMs: 0, status: 'failed', completedAt: startedAt };
         let response;
         try {
-          response = await this.complete(plan.url, this.getSecret(), plan.body, signal, config.ai.timeoutSeconds * 1000, plan.options);
+          response = await this.complete(plan.url, this.getSecret(), plan.body, signal, config.ai.timeoutSeconds * 1000, requestOptions);
         } finally { attemptUsage.durationMs = Math.max(0, this.now() - startedAt); attemptUsage.completedAt = this.now(); }
         Object.assign(attemptUsage, normalizeUsage(response, config.ai.protocol), { model: entry.redactText(responseModel(response, config.ai.model)) });
         checkAbort(signal);
